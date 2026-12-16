@@ -1,11 +1,6 @@
-const mongoose = require('mongoose');
-
-const serviceSchema = new mongoose.Schema({
-  serviceId: { type: String, unique: true, required: true },
-  category: { type: String, required: true },
-  name: { type: String, required: true },
-  minPrice: { type: Number, required: true },
-  maxPrice: { type: Number, required: true }
-}, { timestamps: true });
-
-module.exports = mongoose.model('Service', serviceSchema);
+Get-Content .\server\server.js | Select-Object -Skip 40 -First 18const allowedOrigins = [
+  process.env.CLIENT_URL,
+  'https://sahulat-flax-eight.vercel.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000'
+].filter(Boolean);

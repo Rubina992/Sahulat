@@ -99,6 +99,12 @@ router.post('/bookings', protect, authorize('Customer'), async (req, res) => {
     quotedPrice: Number(quotedPrice),
     statusHistory: [{ status: 'Requested', changedBy: req.user._id }]
   });
+    await Notification.create({
+    recipient: req.user._id,
+    title: 'Booking requested successfully',
+    message: `Your booking ${booking.trackingNumber} for ${service.name} has been requested.`,
+    booking: booking._id
+  });
   if (provider) {
     await Notification.create({
       recipient: provider,
