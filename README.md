@@ -67,13 +67,19 @@ Open `http://localhost:3000`. To use a non-default API address, set
 
 1. In Render, create a Blueprint from this repository. Render reads `render.yaml`
    and asks for `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, and `ADMIN_INVITE_CODE`.
-   Set `CLIENT_URL` to the deployed Vercel frontend URL. Keep the other values
-   private; do not commit them to the repository.
-2. After Render deploys the service, copy its public URL (for example,
-   `https://sahulat-api.onrender.com`).
-3. In Vercel, add `NEXT_PUBLIC_API_URL` with that Render URL, without a trailing
-   slash, for each environment you deploy. Redeploy the frontend so the value is
-   included in the build.
+   Set `CLIENT_URL` to the final Vercel production URL (for example,
+   `https://your-project.vercel.app`). Keep the other values private; do not
+   commit them to the repository.
+2. After Render deploys the `sahulat-api` service, confirm its health check at
+   `<render-service-url>/api/health` returns `status: "OK"`.
+3. In Vercel, keep the project root directory as the repository root. The
+   included `vercel.json` installs the frontend from `client/package-lock.json`
+   and builds its Next.js app from `client`.
+4. Add `NEXT_PUBLIC_API_URL` in Vercel with the Render service's public URL
+   (for example, `https://sahulat-api.onrender.com`), without a trailing slash.
+   Apply it to the environments you use, then redeploy: Next.js embeds this
+   value in the frontend build. The Render `CLIENT_URL` must match the Vercel
+   site origin exactly so browser API and Socket.IO requests pass CORS.
 
 ## Features
 
