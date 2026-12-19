@@ -3,9 +3,19 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { io, type Socket } from "socket.io-client";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:5000" : "")
+).replace(/\/+$/, "");
 const USER_STORAGE_KEY = "sahulat-user";
 const USER_CHANGE_EVENT = "sahulat-user-change";
+
+const getApiUrl = () => {
+  if (!API_URL) {
+    throw new Error("Sahulat API is not configured. Set NEXT_PUBLIC_API_URL in Vercel to your deployed backend URL, then redeploy.");
+  }
+  return API_URL;
+};
 
 const subscribeToUser = (callback: () => void) => {
   window.addEventListener("storage", callback);
@@ -75,7 +85,16 @@ export default function Home() {
     const headers = new Headers(options.headers);
     if (token) headers.set("Authorization", `Bearer ${token}`);
     if (!(options.body instanceof FormData) && options.body) headers.set("Content-Type", "application/json");
-    const response = await fetch(`${API_URL}${path}`, { ...options, headers });
+    const apiUrl = getApiUrl();
+    let response: Response;
+    try {
+      response = await fetch(`${apiUrl}${path}`, { ...options, headers });
+    } catch (err) {
+      if (err instanceof TypeError) {
+        throw new Error(`Cannot reach Sahulat API at ${apiUrl}. Check that the backend is running and its CLIENT_URL allows this Vercel site.`);
+      }
+      throw err;
+    }
     const data = await response.json() as T & { message?: string };
     if (!response.ok) throw new Error(data.message || "Request failed");
     return data;
@@ -127,7 +146,7 @@ export default function Home() {
   }, [loadBaseData]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !API_URL) return;
     let socket: Socket | null = null;
     socket = io(API_URL, { auth: { token: user.token } });
     socket.on("booking:status", () => loadBase());
@@ -139,16 +158,18 @@ export default function Home() {
     event.preventDefault();
     setError("");
     try {
-      const data = await fetch(`${API_URL}/api/auth/${authMode}`, {
+      const data = await request<{
+        _id: string;
+        name: string;
+        email: string;
+        role: User["role"];
+        walletBalance?: number;
+        token: string;
+      }>(`/api/auth/${authMode}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(authMode === "login"
           ? { email, password }
           : { name, email, password, role, inviteCode: adminInvite })
-      }).then(async response => {
-        const body = await response.json();
-        if (!response.ok) throw new Error(body.message || "Authentication failed");
-        return body;
       });
       const authUser = { _id: data._id, name: data.name, email: data.email, role: data.role, walletBalance: data.walletBalance, token: data.token };
       localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(authUser));
@@ -220,9 +241,7 @@ export default function Home() {
   const publicTracking = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      setTrackingResult(await fetch(`${API_URL}/api/bookings/tracking/${tracking}`).then(async r => {
-        const d: TrackingResult = await r.json(); if (!r.ok) throw new Error(d.message || "Tracking failed"); return d;
-      }));
+      setTrackingResult(await request<TrackingResult>(`/api/bookings/tracking/${encodeURIComponent(tracking)}`));
     } catch (err) { setTrackingResult({ error: err instanceof Error ? err.message : "Not found" }); }
   };
 
