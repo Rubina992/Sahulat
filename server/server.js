@@ -15,7 +15,7 @@ const app = express();
 const server = http.createServer(app);
 const allowedOrigins = [
   process.env.CLIENT_URL,
-  'https://sahulat-hrzk4j1wx-rubinakhanquraish39-jpg.vercel.app',
+  'https://sahulat-five.vercel.app',
   'http://localhost:3000',
   'http://127.0.0.1:3000'
 ].filter(Boolean);
