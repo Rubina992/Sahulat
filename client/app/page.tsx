@@ -153,33 +153,61 @@ export default function Home() {
     socket.on("booking:new", () => loadBase());
     return () => { socket?.disconnect(); };
   }, [loadBase, user]);
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  setError("");
 
-  const submitAuth = async (event: FormEvent) => {
-    event.preventDefault();
-    setError("");
-    try {
-      const data = await request<{
-        _id: string;
-        name: string;
-        email: string;
-        role: User["role"];
-        walletBalance?: number;
-        token: string;
-      }>(`/api/auth/${authMode}`, {
-        method: "POST",
-        body: JSON.stringify(authMode === "login"
-          ? { email, password }
-          : { name, email, password, role, inviteCode: adminInvite })
-      });
-      const authUser = { _id: data._id, name: data.name, email: data.email, role: data.role, walletBalance: data.walletBalance, token: data.token };
-      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(authUser));
-      window.dispatchEvent(new Event(USER_CHANGE_EVENT));
-      setAuthOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
-    }
-  };
+  const form = event.currentTarget;
+  const formData = new FormData(form);
 
+  const loginEmail = String(formData.get("email") || "").trim().toLowerCase();
+  const loginPassword = String(formData.get("password") || "");
+
+  if (!loginEmail || !loginPassword) {
+    setError("Email aur password enter karein.");
+    return;
+  }
+
+  try {
+    const data = await request<{
+      _id: string;
+      name: string;
+      email: string;
+      role: User["role"];
+      walletBalance?: number;
+      token: string;
+    }>(`/api/auth/${authMode}`, {
+      method: "POST",
+      body: JSON.stringify(
+        authMode === "login"
+          ? { email: loginEmail, password: loginPassword }
+          : {
+              name,
+              email: loginEmail,
+              password: loginPassword,
+              role,
+              inviteCode: adminInvite
+            }
+      )
+    });
+
+    const authUser: User = {
+      _id: data._id,
+      name: data.name,
+      email: data.email,
+      role: data.role,
+      walletBalance: data.walletBalance,
+      token: data.token
+    };
+
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(authUser));
+    window.dispatchEvent(new Event(USER_CHANGE_EVENT));
+    setAuthOpen(false);
+    setPassword("");
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Authentication failed");
+  }
+};
   const logout = () => {
     localStorage.removeItem(USER_STORAGE_KEY);
     window.dispatchEvent(new Event(USER_CHANGE_EVENT));
@@ -295,7 +323,9 @@ export default function Home() {
 
       {tab === "Admin" && user?.role === "Admin" && <section className="panel"><h1>Admin dashboard</h1>{summary && <div className="summary"><article><span>Revenue</span><strong>PKR {summary.revenue.toLocaleString()}</strong></article><article><span>Bookings</span><strong>{summary.byStatus.reduce((n, r) => n + r.count, 0)}</strong></article><article><span>Pending providers</span><strong>{pendingProviders.length}</strong></article></div>}<h2>Provider verification</h2>{pendingProviders.map(p => <article className="booking" key={p._id}><div><h3>{p.name}</h3><p>{p.service?.name}</p></div><div className="actions"><button onClick={() => verifyProvider(p._id, true)}>Verify</button><button onClick={() => verifyProvider(p._id, false)}>Reject</button></div></article>)}</section>}
 
-      {authOpen && <div className="modal-backdrop"><div className="modal"><button className="close" onClick={() => setAuthOpen(false)}>×</button><h2>{authMode === "login" ? "Welcome to Sahulat" : "Create account"}</h2><div className="auth-tabs"><button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Login</button><button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>Register</button></div><form className="form" onSubmit={submitAuth}>{authMode === "register" && <><label>Name<input value={name} onChange={e => setName(e.target.value)} required /></label><label>Role<select value={role} onChange={e => setRole(e.target.value)}><option>Customer</option><option>Provider</option><option>Admin</option></select></label>{role === "Admin" && <label>Invite code<input value={adminInvite} onChange={e => setAdminInvite(e.target.value)} required /></label>}</>}<label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label><button className="primary" type="submit">{authMode === "login" ? "Login" : "Register"}</button></form></div></div>}
+      {authOpen && <div className="modal-backdrop"><div className="modal"><button className="close" onClick={() => setAuthOpen(false)}>×</button><h2>{authMode === "login" ? "Welcome to Sahulat" : "Create account"}</h2><div className="auth-tabs"><button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Login</button><button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>Register</button></div><form className="form" onSubmit={submitAuth}>{authMode === "register" && <><label>Name<input value={name} onChange={e => setName(e.target.value)} required /></label><label>Role<select value={role} onChange={e => setRole(e.target.value)}><option>Customer</option><option>Provider</option><option>Admin</option></select></label>{role === "Admin" && <label>Invite code<input value={adminInvite} onChange={e => setAdminInvite(e.target.value)} required /></label>}</>} <label>Email<input name="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required /></label>
+
+<label>Password<input name="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required /></label>          <button className="primary" type="submit">{authMode === "login" ? "Login" : "Register"}</button></form></div></div>}
     </main>
   );
 }
