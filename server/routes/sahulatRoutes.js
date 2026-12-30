@@ -105,6 +105,19 @@ router.post('/bookings', protect, authorize('Customer'), async (req, res) => {
     message: `Your booking ${booking.trackingNumber} for ${service.name} has been requested.`,
     booking: booking._id
   });
+  // Notify all Admin users about new booking
+  const admins = await User.find({ role: 'Admin' }).select('_id');
+
+  if (admins.length > 0) {
+    await Notification.insertMany(
+      admins.map(admin => ({
+        recipient: admin._id,
+        title: 'New booking received',
+        message: `New booking ${booking.trackingNumber} for ${service.name} has been created.`,
+        booking: booking._id
+      }))
+    );
+  }
   if (provider) {
     await Notification.create({
       recipient: provider,
